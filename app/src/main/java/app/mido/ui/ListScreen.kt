@@ -19,6 +19,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import app.mido.data.TaskEntity
+import app.mido.data.Triage
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.HorizontalDivider
 import java.time.LocalDateTime
 
 @Composable
@@ -43,6 +46,18 @@ fun ListScreen(
         )
         return
     }
+    val (loose, sorted) = remember(tasks) { Triage.split(tasks) }
+    val row: @Composable (TaskEntity) -> Unit = { task ->
+        TaskCard(
+            task = task,
+            now = now,
+            showDue = true,
+            onToggle = { onToggle(task) },
+            onDelete = { onDelete(task) },
+            onEdit = { onEdit(task) },
+            onPin = onPin?.let { pin -> { pin(task) } },
+        )
+    }
     LazyColumn(
         modifier = modifier,
         contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 96.dp),
@@ -55,17 +70,19 @@ fun ListScreen(
                 }
             }
         }
-        items(tasks, key = { it.id }) { task ->
-            TaskCard(
-                task = task,
-                now = now,
-                showDue = true,
-                onToggle = { onToggle(task) },
-                onDelete = { onDelete(task) },
-                onEdit = { onEdit(task) },
-                onPin = onPin?.let { pin -> { pin(task) } },
-            )
+        if (loose.isNotEmpty()) {
+            item(key = "hdr-uncategorized") { SectionLabel("Uncategorized · ${loose.size}") }
+            items(loose, key = { it.id }) { task -> row(task) }
+            if (sorted.isNotEmpty()) {
+                item(key = "hdr-categorized") {
+                    Column {
+                        HorizontalDivider(Modifier.padding(top = 8.dp, bottom = 4.dp))
+                        SectionLabel("Categorized")
+                    }
+                }
+            }
         }
+        items(sorted, key = { it.id }) { task -> row(task) }
     }
 
     if (confirmClear && onClearCompleted != null) {
@@ -77,4 +94,14 @@ fun ListScreen(
             dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Cancel") } },
         )
     }
+}
+
+@Composable
+private fun SectionLabel(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(start = 4.dp, top = 4.dp),
+    )
 }

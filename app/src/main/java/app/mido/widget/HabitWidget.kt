@@ -59,12 +59,47 @@ import java.util.Locale
 
 class HabitWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = HabitWidget()
+
+    override fun onUpdate(context: Context, appWidgetManager: android.appwidget.AppWidgetManager, appWidgetIds: IntArray) {
+        super.onUpdate(context, appWidgetManager, appWidgetIds)
+        HabitWidgetUpdater.scheduleMidnight(context)
+    }
+
+    override fun onEnabled(context: Context) {
+        super.onEnabled(context)
+        HabitWidgetUpdater.scheduleMidnight(context)
+    }
+}
+
+/** Fires just after midnight (and when the date or time zone changes) so the habit widget moves on to the new day. */
+class HabitMidnightReceiver : android.content.BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        HabitWidgetUpdater.refresh(context)
+        WidgetUpdater.refresh(context)
+        HabitWidgetUpdater.scheduleMidnight(context)
+    }
 }
 
 object HabitWidgetUpdater {
     fun refresh(context: Context) {
         val app = context.applicationContext
         CoroutineScope(Dispatchers.Default).launch { runCatching { HabitWidget().updateAll(app) } }
+        scheduleMidnight(app)
+    }
+
+    /** Arms a wake-up for 12:01 a.m., so the new day's boxes are ready without opening the app. */
+    fun scheduleMidnight(context: Context) {
+        val app = context.applicationContext
+        val ids = android.appwidget.AppWidgetManager.getInstance(app)
+            .getAppWidgetIds(android.content.ComponentName(app, HabitWidgetReceiver::class.java))
+        if (ids.isEmpty()) return
+        val next = LocalDate.now().plusDays(1).atTime(0, 1).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val alarms = app.getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager
+        val pi = android.app.PendingIntent.getBroadcast(
+            app, 4343, Intent(app, HabitMidnightReceiver::class.java).setAction("app.mido.action.HABIT_MIDNIGHT"),
+            android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE,
+        )
+        runCatching { alarms.setAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, next, pi) }
     }
 }
 
@@ -83,6 +118,11 @@ class ToggleHabitAction : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         val id = parameters[HabitIdKey] ?: return
         val day = parameters[EpochDayKey] ?: return
+        // The widget may still be showing yesterday; never tick a day that hasn't started.
+        if (day > LocalDate.now().toEpochDay()) {
+            HabitWidget().updateAll(context)
+            return
+        }
         val ticked = HabitRepository(AppDatabase.get(context).habitDao()).toggle(id, day)
         HabitWidget().updateAll(context)
         if (ticked) Chime.playDone(context)
@@ -161,7 +201,8 @@ private fun HabitContent(context: Context, model: HabitModel?, p: Palette) {
                     )
                     model.week.forEach { d ->
                         val ticked = d.toEpochDay() in done
-                        val usable = HabitSchedule.scheduledOn(h, d) && !d.isAfter(model.today)
+                        // Boxes up to the end of the week stay tappable: if the widget is a little behind, a tap still works.
+                        val usable = ticked || HabitSchedule.scheduledOn(h, d)
                         Box(GlanceModifier.width(CELL), contentAlignment = Alignment.Center) {
                             val box = GlanceModifier.size(20.dp).cornerRadius(5.dp)
                                 .background(if (ticked) p.accent else p.line)

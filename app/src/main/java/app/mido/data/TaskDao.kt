@@ -15,6 +15,9 @@ interface TaskDao {
     @Query("SELECT * FROM tasks WHERE id = :id")
     suspend fun getById(id: Long): TaskEntity?
 
+    @Query("SELECT * FROM tasks WHERE googleTaskId IS NOT NULL")
+    suspend fun getGoogleMirrored(): List<TaskEntity>
+
     @Query("SELECT * FROM tasks WHERE completed = 0")
     suspend fun getOpen(): List<TaskEntity>
 

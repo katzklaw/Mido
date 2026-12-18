@@ -61,6 +61,11 @@ enum class ViewMode(val label: String) { Timeline("Timeline"), Calendar("Calenda
 @Composable
 fun TodoApp(vm: TodoViewModel = viewModel()) {
     val tasks by vm.tasks.collectAsStateWithLifecycle()
+    val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    // Opening the app is a good moment to check Google Tasks.
+    LaunchedEffect(Unit) {
+        if (app.mido.settings.AppSettings(appContext).googleTasksOn) app.mido.google.GoogleTasksWorker.syncSoon(appContext)
+    }
     val now by rememberNow()
     var showAdd by remember { mutableStateOf(false) }
     var mode by rememberSaveable { mutableStateOf(ViewMode.Timeline) }
@@ -118,6 +123,14 @@ fun TodoApp(vm: TodoViewModel = viewModel()) {
             vm.addFromSuggestion(suggestion.title, suggestion.notes, suggestion.plain) { editing = it }
         }
     }
+    val wantedEdit = app.mido.suggest.PendingEdit.taskId
+    LaunchedEffect(wantedEdit, tasks) {
+        if (wantedEdit != null) {
+            tasks.firstOrNull { it.id == wantedEdit }?.let { editing = it }
+            if (tasks.isNotEmpty()) app.mido.suggest.PendingEdit.taskId = null
+        }
+    }
+
     var editingHabit by remember { mutableStateOf<HabitEntity?>(null) }
     var addingHabit by remember { mutableStateOf(false) }
     var viewingHabit by remember { mutableStateOf<HabitEntity?>(null) }

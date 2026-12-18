@@ -40,6 +40,17 @@ data class TaskEntity(
     @ColumnInfo(defaultValue = "0") val pinned: Boolean = false,
     /** Kept in the notification shade (hard to swipe away) until done or unpinned. */
     @ColumnInfo(defaultValue = "0") val shadePinned: Boolean = false,
+    /** Google Tasks id, when this task was imported from Google Tasks. */
+    val googleTaskId: String? = null,
+    val googleListId: String? = null,
+    /** Google's "updated" stamp the last time we copied this task, to spot later edits. */
+    val googleUpdated: String? = null,
+    /** Finished or reopened in Mido but not yet told to Google. */
+    @ColumnInfo(defaultValue = "0") val googleDirty: Boolean = false,
+    /** "No, I didn't forget": stop asking whether this just-a-title task needs a date. */
+    @ColumnInfo(defaultValue = "0") val triageDismissed: Boolean = false,
+    /** When to ask "did you forget to categorize this?" next. */
+    val triageSnoozedUntil: Long? = null,
     val completed: Boolean = false,
     val completedAt: Long? = null,
     val createdAt: Long = System.currentTimeMillis(),

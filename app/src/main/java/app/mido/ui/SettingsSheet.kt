@@ -293,6 +293,8 @@ fun SettingsSheet(
                 }
             }
 
+            GoogleTasksSection()
+
             SuggestionsSection()
 
             ReliabilitySection()

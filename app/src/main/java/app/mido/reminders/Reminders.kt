@@ -30,5 +30,7 @@ object Reminders {
         places = GoogleMapsPlaceResolver(context),
         calendar = app.mido.calendar.AndroidCalendarSink(context, app.mido.settings.AppSettings(context)),
         onChanged = { app.mido.widget.WidgetUpdater.refresh(context) },
+        onGoogleDirty = { app.mido.google.GoogleTasksWorker.syncSoon(context) },
+        onGoogleIgnore = { id -> app.mido.settings.AppSettings(context).addGoogleIgnored(id) },
     )
 }

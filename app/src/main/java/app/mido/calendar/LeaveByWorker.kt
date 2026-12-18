@@ -14,6 +14,9 @@ class LeaveByWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         // Self-healing: re-arm every alarm and geofence, and flag any reminder that never showed up.
         runCatching { app.mido.reminders.Reminders.repository(applicationContext).rescheduleAll() }
         runCatching { app.mido.reminders.MissedSweep.run(applicationContext) }
+        runCatching { app.mido.reminders.TriageSweep.run(applicationContext) }
+        // Pull in anything added in Google Tasks (and send back what you finished here).
+        runCatching { app.mido.google.GoogleTasksSync.run(applicationContext) }
 
         if (!app.mido.pro.Entitlements.isPro(applicationContext)) {
             LeaveAlarms(applicationContext).sync(emptyList())

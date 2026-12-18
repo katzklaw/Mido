@@ -21,8 +21,8 @@ android {
         applicationId = "app.mido"
         minSdk = 26
         targetSdk = 35
-        versionCode = 23
-        versionName = "0.11.7"
+        versionCode = 30
+        versionName = "0.13.0"
         // Developer switch: PRO_UNLOCKED=true in local.properties unlocks every Pro feature in your own build.
         buildConfigField("boolean", "PRO_UNLOCKED", localProps.getProperty("PRO_UNLOCKED", "false").trim().lowercase().let { if (it == "true") "true" else "false" })
         // Your licence public key (printed by `java tools/KeyTool.java init`). Kept here so a new project zip never overwrites it.
@@ -61,6 +61,8 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
 
     implementation("com.google.android.gms:play-services-location:21.3.0")
+    implementation("com.google.android.gms:play-services-auth:21.2.0")
+    implementation("com.google.android.gms:play-services-wearable:18.2.0")
     implementation("androidx.work:work-runtime-ktx:2.9.1")
     implementation("androidx.glance:glance-appwidget:1.1.1")
     implementation("androidx.glance:glance-material3:1.1.1")

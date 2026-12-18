@@ -63,7 +63,11 @@ fun EditTaskSheet(
 
     val dueDateTime = TimelineBuilder.dueOf(task, zone)
     var title by remember { mutableStateOf(task.title) }
-    var notes by remember { mutableStateOf(task.notes) }
+    // A TextFieldValue (not a plain String) so the cursor can be put at the end of a new checklist item.
+    var notesField by remember {
+        mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(task.notes, androidx.compose.ui.text.TextRange(task.notes.length)))
+    }
+    val notes = notesField.text
     var shadePinned by remember { mutableStateOf(task.shadePinned) }
     var date by remember { mutableStateOf(dueDateTime?.toLocalDate()) }
     var time by remember { mutableStateOf(if (task.allDay) null else dueDateTime?.toLocalTime()) }
@@ -96,11 +100,21 @@ fun EditTaskSheet(
                 singleLine = true, modifier = Modifier.fillMaxWidth(),
             )
             OutlinedTextField(
-                value = notes, onValueChange = { notes = app.mido.data.Checklist.onEdit(notes, it) }, label = { Text("Notes") },
+                value = notesField,
+                onValueChange = { typed ->
+                    val fixed = app.mido.data.Checklist.onEdit(notesField.text, typed.text)
+                    notesField = if (fixed != typed.text) {
+                        androidx.compose.ui.text.input.TextFieldValue(fixed, androidx.compose.ui.text.TextRange(fixed.length))
+                    } else typed
+                },
+                label = { Text("Notes") },
                 minLines = 2, modifier = Modifier.fillMaxWidth(),
                 supportingText = { Text("Start a line with [ ] for a checklist item. Enter adds the next one.") },
             )
-            TextButton(onClick = { notes = app.mido.data.Checklist.addItem(notes) }) { Text("☑ Add checklist item") }
+            TextButton(onClick = {
+                val withItem = app.mido.data.Checklist.addItem(notes)
+                notesField = androidx.compose.ui.text.input.TextFieldValue(withItem, androidx.compose.ui.text.TextRange(withItem.length))
+            }) { Text("☑ Add checklist item") }
 
             Text("When", style = MaterialTheme.typography.labelLarge)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

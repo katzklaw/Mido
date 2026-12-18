@@ -26,6 +26,27 @@ class AppSettings(context: Context) {
         get() = prefs.getBoolean(KEY_TEXTS, true)
         set(v) = prefs.edit().putBoolean(KEY_TEXTS, v).apply()
 
+    /** Pull tasks from Google Tasks into Mido, and tell Google when you finish them here. */
+    var googleTasksOn: Boolean
+        get() = prefs.getBoolean(KEY_GTASKS, false)
+        set(v) = prefs.edit().putBoolean(KEY_GTASKS, v).apply()
+
+    /** Set when Google needs you to approve access again. */
+    var googleTasksNeedsSignIn: Boolean
+        get() = prefs.getBoolean(KEY_GTASKS_SIGNIN, false)
+        set(v) = prefs.edit().putBoolean(KEY_GTASKS_SIGNIN, v).apply()
+
+    var googleTasksLastSync: String
+        get() = prefs.getString(KEY_GTASKS_LAST, "") ?: ""
+        set(v) = prefs.edit().putString(KEY_GTASKS_LAST, v).apply()
+
+    /** Google task ids you deleted in Mido, so they aren't brought back. */
+    val googleIgnored: Set<String> get() = prefs.getStringSet(KEY_GTASKS_IGNORED, emptySet()) ?: emptySet()
+
+    fun addGoogleIgnored(id: String) {
+        prefs.edit().putStringSet(KEY_GTASKS_IGNORED, googleIgnored + id).apply()
+    }
+
     /** Offer to turn an email that asks you to do something into a task. */
     var suggestFromEmail: Boolean
         get() = prefs.getBoolean(KEY_EMAIL, true)
@@ -98,6 +119,10 @@ class AppSettings(context: Context) {
         const val KEY_CALLBACKS = "suggest_callbacks"
         const val KEY_TEXTS = "suggest_texts"
         const val KEY_EMAIL = "suggest_email"
+        const val KEY_GTASKS = "google_tasks_on"
+        const val KEY_GTASKS_SIGNIN = "google_tasks_signin"
+        const val KEY_GTASKS_LAST = "google_tasks_last"
+        const val KEY_GTASKS_IGNORED = "google_tasks_ignored"
         const val KEY_CHIME = "chime_enabled"
         const val KEY_WIDGET_THEME = "widget_theme"
         const val KEY_WIDGET_OPACITY = "widget_opacity"

@@ -13,6 +13,24 @@ class NotificationActionReceiver : BroadcastReceiver() {
         val id = intent.getLongExtra(ReminderReceiver.EXTRA_TASK_ID, -1L)
         if (id < 0) return
         val action = intent.action
+        if (action == ACTION_TRIAGE_NO || action == ACTION_TRIAGE_SNOOZE) {
+            androidx.core.app.NotificationManagerCompat.from(context).cancel(TriageSweep.notificationId(id))
+            val pending = goAsync()
+            CoroutineScope(Dispatchers.IO).launch {
+                try {
+                    val dao = app.mido.data.AppDatabase.get(context).taskDao()
+                    dao.getById(id)?.let {
+                        dao.update(
+                            if (action == ACTION_TRIAGE_NO) it.copy(triageDismissed = true)
+                            else it.copy(triageSnoozedUntil = System.currentTimeMillis() + app.mido.data.Triage.ASK_AFTER_MS),
+                        )
+                    }
+                } finally {
+                    pending.finish()
+                }
+            }
+            return
+        }
         if (action == ACTION_REPOST || action == ACTION_NEXT_ITEM) {
             val pending = goAsync()
             CoroutineScope(Dispatchers.IO).launch {
@@ -75,6 +93,8 @@ class NotificationActionReceiver : BroadcastReceiver() {
         const val ACTION_DONE = "app.mido.action.DONE"
         const val ACTION_SNOOZE = "app.mido.action.SNOOZE"
         const val ACTION_SNOOZE_HOUR = "app.mido.action.SNOOZE_HOUR"
+        const val ACTION_TRIAGE_NO = "app.mido.action.TRIAGE_NO"
+        const val ACTION_TRIAGE_SNOOZE = "app.mido.action.TRIAGE_SNOOZE"
         const val ACTION_REPOST = "app.mido.action.REPOST_PINNED"
         const val ACTION_NEXT_ITEM = "app.mido.action.NEXT_ITEM"
     }

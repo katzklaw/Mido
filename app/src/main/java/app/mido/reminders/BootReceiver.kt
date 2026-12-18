@@ -17,6 +17,7 @@ class BootReceiver : BroadcastReceiver() {
                 // Anything that came due while the phone was off.
                 MissedSweep.run(context)
                 app.mido.widget.WidgetUpdater.refresh(context)
+                app.mido.widget.HabitWidgetUpdater.refresh(context)
             } finally {
                 pending.finish()
             }

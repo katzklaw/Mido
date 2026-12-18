@@ -14,6 +14,10 @@ class TaskRepository(
     /** Called after any change to the task list (used to refresh the home screen widget). */
     private val onChanged: () -> Unit = {},
     private val zone: ZoneId = ZoneId.systemDefault(),
+    /** A task that came from Google Tasks was finished or reopened and needs to be pushed. */
+    private val onGoogleDirty: () -> Unit = {},
+    /** A task imported from Google Tasks was deleted here; remember its id so it isn't imported again. */
+    private val onGoogleIgnore: (String) -> Unit = {},
 ) {
     fun observeAll(): Flow<List<TaskEntity>> = dao.observeAll()
 
@@ -64,6 +68,8 @@ class TaskRepository(
     }
 
     suspend fun delete(task: TaskEntity) {
+        // An open task deleted here must not be imported again at the next sync.
+        if (task.googleTaskId != null && !task.completed) onGoogleIgnore(task.googleTaskId)
         dao.delete(task)
         reminders.cancel(task.id)
         task.calendarEventId?.let { runCatching { calendar.remove(it) } }
@@ -72,7 +78,8 @@ class TaskRepository(
 
     /** Deletes every finished task (and its calendar copy). Returns how many were removed. */
     suspend fun clearCompleted(): Int {
-        val done = dao.observeAll().first().filter { it.completed }
+        // Skip finished tasks that Google hasn't been told about yet; they'll go next time.
+        val done = dao.observeAll().first().filter { it.completed && !it.googleDirty }
         done.forEach { delete(it) }
         return done.size
     }
@@ -104,11 +111,17 @@ class TaskRepository(
         onChanged()
     }
 
+    private fun googleChanged(task: TaskEntity) {
+        if (task.googleTaskId != null) onGoogleDirty()
+    }
+
     /**
      * The change is saved first and [onSaved] and the widget refresh run right away; re-arming alarms and the calendar
      * write come after, since they can be slow (especially when the phone is in a battery-saving mode).
      */
     private suspend fun toggleInner(task: TaskEntity, now: LocalDateTime, onSaved: () -> Unit) {
+        // Tasks that came from Google Tasks tell Google when they're finished or reopened.
+        val mirrored = task.googleTaskId != null
         val rule = task.parsedRepeat
         val due = task.dueAt
         if (!task.completed && task.locationRepeat && task.parsedTrigger != null) {
@@ -128,9 +141,10 @@ class TaskRepository(
             reminders.schedule(rolled)
             syncCalendar(rolled)
         } else if (task.completed) {
-            val reopened = task.copy(completed = false, completedAt = null, snoozedUntil = null)
+            val reopened = task.copy(completed = false, completedAt = null, snoozedUntil = null, googleDirty = mirrored)
             dao.update(reopened)
             saved(onSaved)
+            googleChanged(reopened)
             reminders.schedule(reopened)
             syncCalendar(reopened)
         } else {
@@ -138,9 +152,11 @@ class TaskRepository(
                 completed = true,
                 completedAt = now.atZone(zone).toInstant().toEpochMilli(),
                 snoozedUntil = null,
+                googleDirty = mirrored,
             )
             dao.update(done)
             saved(onSaved)
+            googleChanged(done)
             reminders.cancel(task.id)
             syncCalendar(done)
         }

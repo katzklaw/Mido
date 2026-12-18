@@ -15,3 +15,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "Mido"
 include(":app")
+include(":wear")
